@@ -12,7 +12,10 @@
 </head>
 <body>
   <header class="topbar">
-    <h1 class="topbar__title">Todos</h1>
+    <h1 class="topbar__title">
+      <input class="topbar__name" id="board-name" value="Todos" autocomplete="off" spellcheck="false"
+             aria-label="Board name" title="Click to rename this board">
+    </h1>
     <div class="topbar__actions">
       <span class="topbar__hint">Press <kbd>N</kbd> to add a task · drag cards to move them</span>
       <button type="button" class="btn btn--light" id="export-btn">Export</button>

@@ -1,9 +1,9 @@
 /**
  * Network first: when the local server runs, the app always loads the latest files.
  * The cache is only a fallback so the window still opens if the server is off.
- * Task data (/api/tasks) is never cached.
+ * Board data (/api/...) is never cached.
  */
-const CACHE_NAME = 'todos-v2';
+const CACHE_NAME = 'todos-v3';
 
 const ASSETS = [
   './',
@@ -38,7 +38,7 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
-  const isApi = url.pathname.endsWith('/api/tasks');
+  const isApi = url.pathname.includes('/api/');
   if (request.method !== 'GET' || url.origin !== self.location.origin || isApi) return;
 
   event.respondWith(

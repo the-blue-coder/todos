@@ -5,6 +5,8 @@
 const TaskStore = (() => {
   const STORAGE_KEY = 'todos.board.v1';
   const STATUSES = ['todo', 'doing', 'done'];
+  const DEFAULT_BOARD_NAME = 'Todos';
+  const MAX_BOARD_NAME_LENGTH = 100;
 
   const DEFAULTS = {
     description: '',
@@ -84,8 +86,28 @@ const TaskStore = (() => {
     return data.map(normalizeTask);
   }
 
-  function serialize(tasks) {
-    return JSON.stringify(tasks, null, 2);
+  /** Trimmed board name, or the default one when empty. Throws when too long. */
+  function normalizeBoardName(name) {
+    const trimmed = typeof name === 'string' ? name.trim() : '';
+    if (trimmed.length > MAX_BOARD_NAME_LENGTH) {
+      throw new Error(`Board name must be at most ${MAX_BOARD_NAME_LENGTH} characters`);
+    }
+    return trimmed || DEFAULT_BOARD_NAME;
+  }
+
+  /**
+   * Parses a board `{ name, tasks }` (data.json or imported file). Throws on invalid data.
+   * A bare task array (data saved before boards had a name) gets the default name.
+   */
+  function parseBoard(json) {
+    const data = JSON.parse(json);
+    if (Array.isArray(data)) return { name: DEFAULT_BOARD_NAME, tasks: data.map(normalizeTask) };
+    if (!data || !Array.isArray(data.tasks)) throw new Error('Data is not a board');
+    return { name: normalizeBoardName(data.name), tasks: data.tasks.map(normalizeTask) };
+  }
+
+  function serializeBoard({ name, tasks }) {
+    return JSON.stringify({ name, tasks }, null, 2);
   }
 
   /** Reads tasks left in browser storage by versions before data.json. */
@@ -95,8 +117,9 @@ const TaskStore = (() => {
   }
 
   return {
+    DEFAULT_BOARD_NAME, MAX_BOARD_NAME_LENGTH,
     createTask, tasksByStatus, moveTask, updateTask, deleteTask,
-    parseTasks, serialize, load,
+    parseTasks, normalizeBoardName, parseBoard, serializeBoard, load,
   };
 })();
 

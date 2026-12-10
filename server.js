@@ -1,16 +1,18 @@
 /**
- * Zero-dependency local server: serves the app and stores the tasks in a JSON file.
+ * Zero-dependency local server: serves the app and stores the board in a JSON file.
  * Run with: node --env-file=.env server.js
  *
- *   GET /api/tasks  -> the stored task list (404 until the first save)
- *   PUT /api/tasks  -> replaces the task list (validated, written atomically, previous version kept as backup)
+ *   GET /api/board  -> the stored board { name, tasks } (404 until the first save)
+ *   PUT /api/board  -> replaces the board (validated, written atomically, previous version kept as backup)
+ *   GET /manifest.webmanifest -> the app manifest, named after the board
  */
 const http = require('node:http');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const TaskStore = require('./js/store.js');
 
-const API_PATH = '/api/tasks';
+const API_PATH = '/api/board';
+const MANIFEST_PATH = '/manifest.webmanifest';
 const MAX_BODY_BYTES = 5 * 1024 * 1024;
 
 const MIME_TYPES = {
@@ -53,7 +55,7 @@ function readBody(req) {
   });
 }
 
-function createTaskFile(dataFile) {
+function createDataFile(dataFile) {
   const backupFile = dataFile.replace(/\.json$/, '.backup.json');
   const tempFile = `${dataFile}.tmp`;
 
@@ -79,12 +81,12 @@ function createTaskFile(dataFile) {
 }
 
 function createServer({ root, dataFile }) {
-  const taskFile = createTaskFile(dataFile);
+  const boardFile = createDataFile(dataFile);
 
   async function handleApi(req, res) {
     if (req.method === 'GET') {
-      const json = await taskFile.read();
-      if (json === null) throw new HttpError(404, 'No tasks saved yet');
+      const json = await boardFile.read();
+      if (json === null) throw new HttpError(404, 'No board saved yet');
       sendJson(res, 200, json);
       return;
     }
@@ -94,18 +96,34 @@ function createServer({ root, dataFile }) {
       if (!req.headers['content-type']?.startsWith('application/json')) {
         throw new HttpError(415, 'Expected application/json');
       }
-      let tasks;
+      let board;
       try {
-        tasks = TaskStore.parseTasks(await readBody(req));
+        board = TaskStore.parseBoard(await readBody(req));
       } catch (err) {
         throw err instanceof HttpError ? err : new HttpError(400, err.message);
       }
-      await taskFile.write(TaskStore.serialize(tasks));
-      sendJson(res, 200, { saved: tasks.length });
+      await boardFile.write(TaskStore.serializeBoard(board));
+      sendJson(res, 200, { saved: board.tasks.length });
       return;
     }
 
     throw new HttpError(405, 'Method not allowed');
+  }
+
+  /** Installed apps take their name from the manifest, so it follows the board name. */
+  async function serveManifest(res) {
+    const manifest = JSON.parse(await fs.readFile(path.join(root, 'manifest.webmanifest'), 'utf8'));
+    const json = await boardFile.read();
+    if (json !== null) {
+      try {
+        const { name } = TaskStore.parseBoard(json);
+        Object.assign(manifest, { name, short_name: name });
+      } catch (err) {
+        console.error(`Manifest keeps its default name: ${err.message}`);
+      }
+    }
+    res.writeHead(200, { 'Content-Type': MIME_TYPES['.webmanifest'], 'Cache-Control': 'no-cache' });
+    res.end(JSON.stringify(manifest));
   }
 
   async function serveFile(urlPath, res) {
@@ -135,6 +153,7 @@ function createServer({ root, dataFile }) {
 
       const urlPath = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
       if (urlPath === API_PATH) await handleApi(req, res);
+      else if (urlPath === MANIFEST_PATH) await serveManifest(res);
       else await serveFile(urlPath, res);
     } catch (err) {
       if (!(err instanceof HttpError)) console.error(err);

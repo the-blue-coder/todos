@@ -71,13 +71,39 @@ test('updateTask updates priority, labels and due date', () => {
   assert.equal(a.title, 'a');
 });
 
-test('parseTasks fills defaults for older tasks and round-trips with serialize', () => {
+test('parseTasks fills defaults for older tasks', () => {
   const legacy = [{ id: 'x', title: 'Old', status: 'doing', createdAt: 1, updatedAt: 1 }];
   const [parsed] = TaskStore.parseTasks(JSON.stringify(legacy));
   assert.equal(parsed.priority, 'none');
   assert.deepEqual(parsed.labels, []);
   assert.equal(parsed.status, 'doing');
-  assert.deepEqual(TaskStore.parseTasks(TaskStore.serialize([parsed])), [parsed]);
+});
+
+test('parseBoard round-trips with serializeBoard and trims the name', () => {
+  const parsed = TaskStore.parseBoard(JSON.stringify({ name: '  Todos Nuance du Monde ', tasks: board() }));
+  assert.equal(parsed.name, 'Todos Nuance du Monde');
+  assert.deepEqual(parsed.tasks, board());
+  assert.deepEqual(TaskStore.parseBoard(TaskStore.serializeBoard(parsed)), parsed);
+});
+
+test('parseBoard reads a bare task array with the default name', () => {
+  const parsed = TaskStore.parseBoard(JSON.stringify(board()));
+  assert.equal(parsed.name, TaskStore.DEFAULT_BOARD_NAME);
+  assert.deepEqual(parsed.tasks, board());
+});
+
+test('parseBoard falls back to the default name and rejects invalid boards', () => {
+  assert.equal(TaskStore.parseBoard('{"name":"  ","tasks":[]}').name, TaskStore.DEFAULT_BOARD_NAME);
+  assert.equal(TaskStore.parseBoard('{"tasks":[]}').name, TaskStore.DEFAULT_BOARD_NAME);
+  assert.throws(() => TaskStore.parseBoard('{"name":"x"}'), /not a board/);
+  assert.throws(() => TaskStore.parseBoard('null'), /not a board/);
+  assert.throws(() => TaskStore.parseBoard('{"tasks":[{"id":"x"}]}'), /Task #1 is invalid/);
+});
+
+test('normalizeBoardName rejects names that are too long', () => {
+  const longName = 'x'.repeat(TaskStore.MAX_BOARD_NAME_LENGTH + 1);
+  assert.equal(TaskStore.normalizeBoardName('x'.repeat(TaskStore.MAX_BOARD_NAME_LENGTH)).length, TaskStore.MAX_BOARD_NAME_LENGTH);
+  assert.throws(() => TaskStore.normalizeBoardName(longName), /at most/);
 });
 
 test('parseTasks rejects invalid data', () => {

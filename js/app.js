@@ -9,8 +9,10 @@
   const columnTemplate = document.getElementById('column-template');
   const cardTemplate = document.getElementById('card-template');
   const toast = document.getElementById('toast');
+  const nameInput = document.getElementById('board-name');
   const columnEls = {};
 
+  let boardName = TaskStore.DEFAULT_BOARD_NAME;
   let tasks = [];
   // Saving stays off until the server answered, so a failed load can never overwrite data.json.
   let canSave = false;
@@ -38,12 +40,14 @@
     }
   }
 
-  async function loadTasks() {
+  async function loadBoard() {
     try {
-      const stored = await TaskApi.fetchTasks();
-      tasks = stored ?? readBrowserTasks();
+      const stored = await BoardApi.fetchBoard();
+      tasks = stored?.tasks ?? readBrowserTasks();
+      boardName = stored?.name ?? TaskStore.DEFAULT_BOARD_NAME;
       canSave = true;
       if (!stored) persist();
+      showBoardName();
       render();
     } catch (err) {
       showError(`Could not load your tasks: ${err.message}. Is start.cmd running? Reload once it is.`);
@@ -55,10 +59,10 @@
       showError('Not saved: the local server was unreachable when the app opened. Run start.cmd and reload.');
       return;
     }
-    const snapshot = tasks;
+    const snapshot = { name: boardName, tasks };
     // Chained so saves reach the server in order: the last change always wins.
     pendingSave = pendingSave
-      .then(() => TaskApi.saveTasks(snapshot))
+      .then(() => BoardApi.saveBoard(snapshot))
       .catch((err) => showError(`Could not save your tasks: ${err.message}`));
   }
 
@@ -163,32 +167,67 @@
     });
   }
 
+  /* ---------- Board name ---------- */
+
+  function showBoardName() {
+    nameInput.value = boardName;
+    document.title = boardName;
+  }
+
+  function renameBoard() {
+    const name = TaskStore.normalizeBoardName(nameInput.value);
+    if (name !== boardName) {
+      boardName = name;
+      persist();
+    }
+    showBoardName();
+  }
+
+  nameInput.maxLength = TaskStore.MAX_BOARD_NAME_LENGTH;
+  nameInput.addEventListener('change', renameBoard);
+  nameInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') showBoardName();
+    if (e.key === 'Enter' || e.key === 'Escape') nameInput.blur();
+  });
+
   /* ---------- Import / export ---------- */
 
-  function exportTasks() {
-    const blob = new Blob([TaskStore.serialize(tasks)], { type: 'application/json' });
+  /** "Todos Nuance du Monde" -> "todos-nuance-du-monde" */
+  const toFileName = (text) => text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') || 'todos';
+
+  function exportBoard() {
+    const blob = new Blob([TaskStore.serializeBoard({ name: boardName, tasks })], { type: 'application/json' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
-    link.download = `todos-${new Date().toLocaleDateString('en-CA')}.json`;
+    link.download = `${toFileName(boardName)}-${new Date().toLocaleDateString('en-CA')}.json`;
     link.click();
     URL.revokeObjectURL(link.href);
   }
 
-  async function importTasks(file) {
+  /** Replaces the whole board. A bare task array (older exports) keeps the current name. */
+  async function importBoard(file) {
     try {
-      const imported = TaskStore.parseTasks(await file.text());
-      commit(imported);
-      showToast(`${imported.length} task(s) imported`, 'success');
+      const text = await file.text();
+      const imported = TaskStore.parseBoard(text);
+      if (!Array.isArray(JSON.parse(text))) boardName = imported.name;
+      showBoardName();
+      commit(imported.tasks);
+      showToast(`${imported.tasks.length} task(s) imported`, 'success');
     } catch (err) {
       showError(`Import failed: ${err.message}`);
     }
   }
 
   const importInput = document.getElementById('import-input');
-  document.getElementById('export-btn').addEventListener('click', exportTasks);
+  document.getElementById('export-btn').addEventListener('click', exportBoard);
   document.getElementById('import-btn').addEventListener('click', () => importInput.click());
   importInput.addEventListener('change', () => {
-    if (importInput.files[0]) importTasks(importInput.files[0]);
+    if (importInput.files[0]) importBoard(importInput.files[0]);
     importInput.value = '';
   });
 
@@ -229,7 +268,7 @@
 
   board.append(...COLUMNS.map(buildColumn));
   render();
-  loadTasks();
+  loadBoard();
 
   // Offline support + installability (only available over http(s), not file://).
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

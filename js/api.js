@@ -1,8 +1,8 @@
 /**
- * Client for the local server's task storage (data.json).
+ * Client for the local server's board storage (data.json).
  */
-const TaskApi = (() => {
-  const ENDPOINT = 'api/tasks';
+const BoardApi = (() => {
+  const ENDPOINT = 'api/board';
 
   async function request(options) {
     const response = await fetch(ENDPOINT, { cache: 'no-store', ...options });
@@ -13,20 +13,20 @@ const TaskApi = (() => {
     return response;
   }
 
-  /** Returns the stored tasks, or null when nothing has been saved yet. */
-  async function fetchTasks() {
+  /** Returns the stored board `{ name, tasks }`, or null when nothing has been saved yet. */
+  async function fetchBoard() {
     const response = await request();
     if (response.status === 404) return null;
-    return TaskStore.parseTasks(await response.text());
+    return TaskStore.parseBoard(await response.text());
   }
 
-  async function saveTasks(tasks) {
+  async function saveBoard(board) {
     await request({
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: TaskStore.serialize(tasks),
+      body: TaskStore.serializeBoard(board),
     });
   }
 
-  return { fetchTasks, saveTasks };
+  return { fetchBoard, saveBoard };
 })();

@@ -98,6 +98,26 @@ body.is-dragging * {
 }
 
 .topbar__title { margin: 0; font-size: 20px; letter-spacing: .3px; }
+
+.topbar__name {
+  min-width: 4ch;
+  max-width: 50vw;
+  padding: 2px 8px;
+  margin-left: -8px;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  background: transparent;
+  outline: none;
+  field-sizing: content;
+  cursor: text;
+  transition: background-color .15s, border-color .15s;
+}
+
+.topbar__name:hover { background: rgb(255 255 255 / .1); }
+.topbar__name:focus { background: rgb(255 255 255 / .15); border-color: rgb(255 255 255 / .5); }
 .topbar__actions { display: flex; align-items: center; gap: 16px; }
 .topbar__hint { font-size: 12px; opacity: .75; }
 
