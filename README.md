@@ -1,6 +1,6 @@
 # The 35 minutes todo app
 
-A simple, local, Trello-like kanban todo list — built in about 35 minutes of AI-assisted development.
+A simple, local, Trello-like kanban todo list, built in about 35 minutes of AI-assisted development.
 
 No framework, no build step, no database server, no account. Plain HTML, CSS and JavaScript, plus a tiny zero-dependency Node server that saves your tasks to a JSON file on your disk.
 
@@ -8,10 +8,10 @@ No framework, no build step, no database server, no account. Plain HTML, CSS and
 
 ## Features
 
-- **Three columns** — To do, Doing, Done
-- **Trello-like drag & drop** — cards lift and tilt, siblings slide out of the way, the card glides into place
+- **Three columns**: To do, Doing, Done
+- **Trello-like drag & drop**: cards lift and tilt, siblings slide out of the way, the card glides into place
 - **Quick add** at the bottom of each column (Enter to add, Esc to close), or press <kbd>N</kbd> for the full form
-- **Inline editing** in a modal — click any field to edit it, changes are saved automatically
+- **Inline editing** in a modal: click any field to edit it, changes are saved automatically
 - **Priorities**, **color labels** and **due dates** (overdue / due today highlighting)
 - **Delete** with a two-step confirmation
 - **Export / import** your tasks as JSON (backup or move to another browser)
@@ -20,7 +20,7 @@ No framework, no build step, no database server, no account. Plain HTML, CSS and
 
 ## Getting started
 
-Requires [Node.js](https://nodejs.org/) 20.6+ (only to serve the files — no dependencies to install).
+Requires [Node.js](https://nodejs.org/) 20.6+. There are no dependencies to install.
 
 ```bash
 node --env-file=.env server.js
