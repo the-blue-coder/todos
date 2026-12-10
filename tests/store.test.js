@@ -91,14 +91,14 @@ test('deleteTask removes the task', () => {
   assert.deepEqual(TaskStore.deleteTask(board(), 'c').map((t) => t.id), ['a', 'b', 'd']);
 });
 
-test('load/save round-trips and rejects corrupted data', () => {
+test('load reads browser storage and rejects corrupted data', () => {
   const memory = new Map();
-  const storage = { getItem: (k) => memory.get(k) ?? null, setItem: (k, v) => memory.set(k, v) };
+  const storage = { getItem: (k) => memory.get(k) ?? null };
 
   assert.deepEqual(TaskStore.load(storage), []);
-  TaskStore.save(storage, board());
+  memory.set('todos.board.v1', JSON.stringify(board()));
   assert.deepEqual(TaskStore.load(storage), board());
 
-  memory.set([...memory.keys()][0], '{"not":"a list"}');
+  memory.set('todos.board.v1', '{"not":"a list"}');
   assert.throws(() => TaskStore.load(storage));
 });

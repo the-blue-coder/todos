@@ -1,8 +1,8 @@
-# The 25 minutes todo app
+# The 35 minutes todo app
 
-A simple, local, Trello-like kanban todo list — built in about 25 minutes of AI-assisted development.
+A simple, local, Trello-like kanban todo list — built in about 35 minutes of AI-assisted development.
 
-No framework, no build step, no database, no account. Plain HTML, CSS and JavaScript; your tasks live in your browser.
+No framework, no build step, no database server, no account. Plain HTML, CSS and JavaScript, plus a tiny zero-dependency Node server that saves your tasks to a JSON file on your disk.
 
 ![Screenshot](docs/screenshot.png)
 
@@ -15,7 +15,8 @@ No framework, no build step, no database, no account. Plain HTML, CSS and JavaSc
 - **Priorities**, **color labels** and **due dates** (overdue / due today highlighting)
 - **Delete** with a two-step confirmation
 - **Export / import** your tasks as JSON (backup or move to another browser)
-- **Installable** as a Chrome app, works **offline**
+- **Tasks saved to `data.json`** on your disk, with the previous version kept in `data.backup.json`
+- **Installable** as a Chrome app
 
 ## Getting started
 
@@ -27,26 +28,34 @@ node --env-file=.env server.js
 
 Then open http://localhost:5757. On Windows, you can simply double-click `start.cmd`.
 
-> You can also open `index.html` directly, but Chrome can only install the app when it is served over `http://localhost`.
+The server must be running for the app to load and save tasks.
+
+### Start automatically with Windows
+
+`start-hidden.vbs` starts the server in the background, without a console window. To run it at login, put a shortcut to it in your Startup folder (`Win + R` → `shell:startup`).
 
 ### Install as an app
 
 1. Open http://localhost:5757 in Chrome
 2. Click the install icon in the address bar (or ⋮ → *Cast, save and share* → *Install page as app*)
 
-Once installed, the app is cached by a service worker: it keeps working after a reboot, even when the server is not running. Start the server again only to pick up new versions.
+The app always loads the latest files from the server, so changes to the code show up on the next reload.
 
 ## Data
 
-Tasks are stored in the browser's `localStorage`, per origin. Clearing site data in Chrome deletes them — use **Export** regularly to keep a backup.
+Tasks are saved to `data.json` (gitignored) in the app folder, through `GET` / `PUT /api/tasks`. Every save is validated, written atomically, and the previous version is kept in `data.backup.json`. Clearing Chrome's data does not touch them.
+
+Tasks created by older versions (stored in the browser's `localStorage`) are copied to `data.json` automatically on first run.
+
+**Export** / **Import** still let you download or restore the whole board as JSON.
 
 ## Configuration
 
 | Variable | Description            | Default |
 |----------|------------------------|---------|
 | `PORT`   | Port of the local server | `5757`  |
+| `DATA_FILE` | File the tasks are saved to, relative to the app folder | `data.json` |
 
-Override values locally in `.env.local` (gitignored).
 
 ## Tests
 
@@ -59,12 +68,14 @@ node --test tests/
 ```
 index.html            Markup and templates
 css/styles.css        Styles
-js/store.js           Pure task logic + persistence (unit tested)
+js/store.js           Pure task logic + validation (unit tested)
+js/api.js             Client for the server's task storage
 js/task-view.js       Shared display helpers (labels, chips)
 js/motion.js          FLIP / enter / exit animations
 js/drag.js            Pointer-based drag & drop
 js/modal.js           Create / edit / delete modal
 js/app.js             Wiring, rendering, import / export
 sw.js                 Service worker (offline support)
-server.js             Zero-dependency static server
+server.js             Zero-dependency server: static files + task storage (unit tested)
+start-hidden.vbs      Starts the server in the background (Windows startup)
 ```

@@ -1,14 +1,16 @@
 /**
- * Offline support: serve from cache instantly, refresh the cache in the background
- * (stale-while-revalidate). The app keeps working even when the local server is off.
+ * Network first: when the local server runs, the app always loads the latest files.
+ * The cache is only a fallback so the window still opens if the server is off.
+ * Task data (/api/tasks) is never cached.
  */
-const CACHE_NAME = 'todos-v1';
+const CACHE_NAME = 'todos-v2';
 
 const ASSETS = [
   './',
   'index.html',
   'css/styles.css',
   'js/store.js',
+  'js/api.js',
   'js/task-view.js',
   'js/motion.js',
   'js/drag.js',
@@ -35,18 +37,19 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
-  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
+  const url = new URL(request.url);
+  const isApi = url.pathname.endsWith('/api/tasks');
+  if (request.method !== 'GET' || url.origin !== self.location.origin || isApi) return;
 
-  const network = fetch(request).then(async (response) => {
-    if (response.ok) {
-      const cache = await caches.open(CACHE_NAME);
-      await cache.put(request, response.clone());
-    }
-    return response;
-  });
-
-  event.waitUntil(network.catch(() => {}));
   event.respondWith(
-    caches.match(request, { ignoreSearch: true }).then((cached) => cached ?? network),
+    fetch(request)
+      .then(async (response) => {
+        if (response.ok) {
+          const cache = await caches.open(CACHE_NAME);
+          await cache.put(request, response.clone());
+        }
+        return response;
+      })
+      .catch(() => caches.match(request, { ignoreSearch: true })),
   );
 });

@@ -88,18 +88,15 @@ const TaskStore = (() => {
     return JSON.stringify(tasks, null, 2);
   }
 
+  /** Reads tasks left in browser storage by versions before data.json. */
   function load(storage) {
     const raw = storage.getItem(STORAGE_KEY);
     return raw ? parseTasks(raw) : [];
   }
 
-  function save(storage, tasks) {
-    storage.setItem(STORAGE_KEY, JSON.stringify(tasks));
-  }
-
   return {
     createTask, tasksByStatus, moveTask, updateTask, deleteTask,
-    parseTasks, serialize, load, save,
+    parseTasks, serialize, load,
   };
 })();
 

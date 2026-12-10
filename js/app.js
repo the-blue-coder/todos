@@ -11,7 +11,10 @@
   const toast = document.getElementById('toast');
   const columnEls = {};
 
-  let tasks = loadTasks();
+  let tasks = [];
+  // Saving stays off until the server answered, so a failed load can never overwrite data.json.
+  let canSave = false;
+  let pendingSave = Promise.resolve();
 
   /* ---------- State ---------- */
 
@@ -25,13 +28,38 @@
 
   const showError = (message) => showToast(message, 'error');
 
-  function loadTasks() {
+  /** Tasks kept in the browser by earlier versions, moved to data.json on first run (and left in place). */
+  function readBrowserTasks() {
     try {
       return TaskStore.load(localStorage);
     } catch (err) {
-      showError(`Could not load your tasks: ${err.message}`);
+      showError(`Could not read the tasks stored in the browser: ${err.message}`);
       return [];
     }
+  }
+
+  async function loadTasks() {
+    try {
+      const stored = await TaskApi.fetchTasks();
+      tasks = stored ?? readBrowserTasks();
+      canSave = true;
+      if (!stored) persist();
+      render();
+    } catch (err) {
+      showError(`Could not load your tasks: ${err.message}. Is start.cmd running? Reload once it is.`);
+    }
+  }
+
+  function persist() {
+    if (!canSave) {
+      showError('Not saved: the local server was unreachable when the app opened. Run start.cmd and reload.');
+      return;
+    }
+    const snapshot = tasks;
+    // Chained so saves reach the server in order: the last change always wins.
+    pendingSave = pendingSave
+      .then(() => TaskApi.saveTasks(snapshot))
+      .catch((err) => showError(`Could not save your tasks: ${err.message}`));
   }
 
   function commit(nextTasks, { enteringId } = {}) {
@@ -40,12 +68,7 @@
       render();
     });
     if (enteringId) Motion.enter(board.querySelector(`[data-id="${enteringId}"]`));
-
-    try {
-      TaskStore.save(localStorage, tasks);
-    } catch (err) {
-      showError(`Could not save your tasks: ${err.message}`);
-    }
+    persist();
   }
 
   const findTask = (id) => tasks.find((t) => t.id === id);
@@ -206,6 +229,7 @@
 
   board.append(...COLUMNS.map(buildColumn));
   render();
+  loadTasks();
 
   // Offline support + installability (only available over http(s), not file://).
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
