@@ -55,11 +55,21 @@ The board (its name and its tasks) is saved to `data.json` (gitignored) in the a
 }
 ```
 
-Every save is validated, written atomically, and the previous version is kept in `data.backup.json`. Clearing Chrome's data does not touch them. To use the app for several projects, copy the folder once per project and give each board its own name and port.
+Every save is validated, written atomically, and the previous version is kept in `data.backup.json`. Clearing Chrome's data does not touch them.
 
 Tasks created by older versions (stored in the browser's `localStorage`) are copied to `data.json` automatically on first run.
 
 **Export** / **Import** download or restore the whole board (name and tasks) as JSON. Older exports (a bare task list) can still be imported.
+
+## Using it for several projects
+
+Each copy of the folder is an independent installation with its own board, `data.json` and installed app:
+
+1. Copy the whole folder (without `data.json` and `data.backup.json`, so the new board starts empty)
+2. In the copy's `.env`, set a `PORT` that no other copy uses (e.g. `5758`)
+3. Start it (`start.cmd`) and open `http://localhost:<PORT>`
+4. Click the title to name the board, then install it from Chrome
+5. To start it with Windows, add a shortcut to the copy's `start-hidden.vbs` in your Startup folder
 
 ## Configuration
 
